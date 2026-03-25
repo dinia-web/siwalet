@@ -31,8 +31,16 @@ class LaporanController extends Controller
         ])
         ->whereIn('status', ['disetujui', 'ditolak']);
 
-        if ($user->role == 'guru') {
-            $query->where('id_guru', $user->id_user);
+       $guru = \App\Models\Guru::where('user_id', $user->id_user)->first();
+
+        if ($user->role == 'guru' && $guru) {
+
+            if (in_array('pengajar', $guru->roles)) {
+                $query->where('id_guru', $guru->id);
+            }
+
+            elseif (in_array('walikelas', $guru->roles)) {
+            }
         }
 
         $result = $query->orderBy('id_dispen', 'asc')->get();

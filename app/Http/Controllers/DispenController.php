@@ -203,14 +203,47 @@ foreach($admins as $admin){
 }
 
 // guru pengajar
-$guru = User::where('id_user',$request->id_guru)->first();
+$guru = \App\Models\Guru::find($request->id_guru);
 
-if($guru){
-    $guru->notify(new DispensasiPushNotif(
-        'Permintaan Dispensasi',
-        'Ada dispensasi dari siswa yang menunggu persetujuan',
-        url('/dispen')
-    ));
+if ($guru && in_array('pengajar', $guru->roles)) {
+
+    $userGuru = User::where('id_user', $guru->user_id)->first();
+
+    if($userGuru){
+        $userGuru->notify(new DispensasiPushNotif(
+            'Permintaan Dispensasi',
+            'Ada dispensasi dari siswa yang menunggu persetujuan',
+            url('/dispen')
+        ));
+    }
+}
+// ==========================
+// NOTIF KE WALI KELAS (SESUAI KELAS)
+// ==========================
+
+// ambil kelas dari siswa utama
+$kelasSiswa = $siswa->kelas ?? null;
+
+if ($kelasSiswa) {
+
+    $waliKelas = \App\Models\Guru::whereJsonContains('roles', 'walikelas')->get();
+
+    foreach ($waliKelas as $wk) {
+
+        // ⚠️ pastikan punya kolom kelas di tabel guru
+        if ($wk->kelas == $kelasSiswa && $wk->user_id) {
+
+            $userWk = User::where('id_user', $wk->user_id)->first();
+
+            if ($userWk) {
+                $userWk->notify(new DispensasiPushNotif(
+                    'Dispensasi Siswa',
+                    'Ada siswa dari kelas anda melakukan dispensasi',
+                    url('/dispen')
+                ));
+            }
+        }
+    }
 }
     return redirect('/auth/dispen')
         ->with('success','Data berhasil dikirim');
@@ -225,16 +258,6 @@ public function show(Request $request, $id){
             ->whereJsonContains('roles', 'piket')
             ->get();
 
-// wali kelas
-$guru = User::where('id_user',$request->id_guru)->first();
-
-if($guru){
-    $guru->notify(new DispensasiPushNotif(
-        'Perizinan Siswa',
-        'Ada perizinan dari siswa kelas anda',
-        url('/perizinan')
-    ));
-}
 
     return view('dispen.detail', compact('data','gurpik','detail'));
 }
@@ -445,15 +468,20 @@ if ($data->admin_action === 'tolak') {
     // NOTIF KE GURU
     // ==========================
 
-    $guru = User::where('id_user',$data->id_guru)->first();
+    $guruData = \App\Models\Guru::find($data->id_guru);
 
-    if($guru){
-        $guru->notify(new DispensasiPushNotif(
+if ($guruData && $guruData->user_id) {
+
+    $guruUser = User::where('id_user', $guruData->user_id)->first();
+
+    if ($guruUser && in_array('pengajar', $guruData->roles)) {
+        $guruUser->notify(new DispensasiPushNotif(
             'Persetujuan Dispensasi',
             'Admin telah memproses dispensasi, menunggu persetujuan anda',
             url('/dispen')
         ));
     }
+}
 
     return back()->with('success','Aksi admin berhasil');
 }
